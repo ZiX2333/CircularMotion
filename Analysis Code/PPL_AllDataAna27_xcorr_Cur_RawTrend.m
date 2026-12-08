@@ -1,0 +1,1332 @@
+% Data Processing
+% This script is used for data processing for all subject's data
+% Created on Jun 19
+%   Main use for ending error relevant analysis
+% Adjusted on July 23 2024
+%   Add the KL divergence cross subject analysis
+% Adjusted on Aug 05 2024
+%   Add the comparision
+% Adjusted on Sep 12 2024
+%   Plot the ending error in polar plot
+% Adjusted on Sep 16
+%   Plot the ending error in polar plot with eye axis
+% Adjusted on Sep 18
+%   Plot the polar plot of the RT
+% Adjusted on Jan 02
+%   Plot TMrk polar plot ending error, for -80ms
+% Adjusted on Feb 19 2025
+%   Plot the Target location at gocue as a function of RT
+% Adjusted on Apr 24 2025
+%   Polar plots for ending error as a function of eye location, for RT
+% Adjusted on Jul 16 2025
+%   Plot the sig bar of the averaged result for amp err
+% Adjusted on Feb 05 2026
+%   Plot the RT and Cur distribution
+% Adjusted on Feb 19 2026
+%   Plot the Amp err, ang err, RT, cur comparision
+% Adjusted on Feb 25 2026
+%   Plot the CCW compare to CW after destationary and centralized
+% Adjusted on Mar 11 2026
+%   Plot the Correlation between RT and Ang Err and Amp Err (RRE), linear first
+%   then cross correlation..
+%   Add the function plots for Bootstap method
+% Adjusted on Aug 14 2026
+%   Phase analysis for kernal density and Amp Error and amp err (not RRE)
+%   I want to re-analysis this data using a new step
+%   The step in this data set is 9 deg and 45 deg window, changing a new
+%   step? winSize = pi/4; stepSize = pi/20;
+% Adjusted on Aug 21 2026
+%   I will change the step size and window size and see
+%   also change the sinfit to close form sinfit
+%   this only used to plot the Dir Err version
+% Adjusted on Aug 25 2026
+%   Similar ana as Aug 21 but focus on amplitude error
+% Adjusted on Aug 26 2026
+%   Do the analysis to see if stationary condition have a pattern or not
+%   And all other original direction error and amplitude error
+% Adjusted on Sep 23 2026
+%   Do the same analysis for Curvature as a function of eye direction
+
+%% Basic info
+LegText = [{'Stationary'},{'CCW 15'},{'CCW 30'},{'CCW 45'},{'CW 15'},{'CW 30'},{'CW 45'}];
+% CondI = [0,1,3,5]; % CCW
+% CondName = 'CCW';
+% % CondI = [0,2,4,6];
+% % CondName = 'CW';
+
+% CondI = [0,1,3,5,2,4,6]; % CCW % CW
+CondI = [1,2,3,4,5,6,7]; % Sta % CCW % CW
+CondIComp = [1,2,3,4; 1,5,6,7]; % When I want to compare with stationary
+CondICompName = {'CCW','CW'};
+SpdName = [{'Sta'},{'15'},{'30'},{'45'}];
+CondName = '_AllSubj';
+CompGrpTt = {'30 to 15','45 to 15', '45 to 30'};
+
+colorRGB = [0 0.4470 0.7410;... % blue
+    0.9290 0.6940 0.1250;... %yellow
+    0.4660 0.6740 0.1880;... % green;
+    0.8500 0.3250 0.0980;...
+    0.9290 0.6940 0.1250;... %yellow
+    0.4660 0.6740 0.1880;... % green;
+    0.8500 0.3250 0.0980];% orange
+% light one
+colorRGB1 = [202, 218, 237;...
+    248, 222, 126;... % 246, 219, 117
+    206, 232, 195;...
+    246, 210, 168;...
+    248, 222, 126;... % 246, 219, 117
+    206, 232, 195;...
+    246, 210, 168]/255;
+% dark one
+colorRGB2 = [72, 128, 184;... %blue
+    206, 137, 56;... % yellow 238, 169, 60 194, 123, 55
+    85, 161, 92;... % green),2)
+    213, 95, 43;...
+    206, 137, 56;... % yellow 238, 169, 60
+    85, 161, 92;... % green),2)
+    213, 95, 43]/255; %pink/orange
+
+ifDoBasic = 1;
+% SubjSize = length(DataAll1);
+SubjSize = 13;
+iFigAcc = 0;
+SecNum = 0;
+
+% -100, -80, -60, -40, -20, 0, Sacc Off
+iTime = 1;
+% remember to add the para for different variables
+MarkType = {'o','+','*','.','x','|','square','diamond','^','pentagram','hexagram','v','_'};
+ylimRTOri = [50, 450]; ylimRTdeMean = [-200, 200]; ylimRTdeMeanCen = [-100, 100]; ylimRTdeMeanCenComp = [-200,100];
+ylimCurOri = [-1, 1];
+ylimAmpErrOri = [-5, 5]; ylimAmpErrdeMean = [-5, 5]; ylimAmpErrdeMeanCen = [-2,2]; ylimAmpErrdeMeanCenComp = [-4,2];
+ylimDirErrOri = deg2rad([-50,50]); ylimAngErrdeMean = deg2rad([-50,50]);
+ylimAngErrdeMeanCen = deg2rad([-30,30]); ylimAngErrdeMeanCenComp = deg2rad([-30,60]);
+
+alpha = 0.1; % alpha = 0.05
+
+% [c,lags] = xcorr(AmpErrAveY(I), AmpErrAveY(I), 'normalized');
+%         stem(lagsX,c,'color',colorRGB(iCond,:))
+
+% result direction:
+% ResultDir = '/Users/zixuan/Desktop/Pitt_Research/Interception Saccade/Experiment/Human/Circular/AllSubject2/ResultFig/Aug17_26_AmpError_Phase_Fit/';
+ResultDir = '/Users/zixuan/Desktop/Pitt_Research/Interception Saccade/Experiment/Human/Circular/AllSubject2/ResultFig/Sep24_26_Phase_Trend_EyeAxis/';
+
+%% 1. The Original direction error, sinewave and FT fit, per velocity
+
+winSize = pi/4.5; %pi/6: 30°, pi/4: 45° 
+stepSize = pi/90; % pi/20: 9°, pi/90: 2°
+%stepSize = pi/36; %stepSize = pi/20; 
+winRange = [0,2*pi];
+
+for iSubj = 1:SubjSize
+    iFigAcc = iFigAcc+1;
+    figure(iFigAcc)
+    set(gcf,'Position',[1,154,1444,712]);
+
+    % create a table to save data
+    numRows = 7; varNames = {'Condi','datas1','XV','YV','XAve','YAve','YStd','YBoots','sinParams'};
+    varTypes = {'double','cell','cell','cell','cell','cell','cell','cell','cell'};
+    % 30 means window size, 2 means step size
+    CurEyeVelE_40_2_CWFlip = table('Size',[numRows,length(varNames)],'VariableTypes',varTypes,'VariableNames',varNames);
+
+    sbd = DataAll1(iSubj).sbd;
+    t = tiledlayout('flow');
+
+    % in CW, the direction error needs to flip to compare with CW
+    for iCond = CondI
+        nexttile
+        if iCond == 5
+            set(gca, 'Visible', 'off'); % This hides the (2,1) tile
+            nexttile; % This creates the (2,1) tile
+        end
+
+        datas1 = find([sbd.TarDir] == iCond & ([sbd.TrialStatus] == 1 | [sbd.TrialStatus] == 5));
+
+        % plot the xline and yline
+        hold on
+        xline(deg2rad([0,90,180,270,360]),'k-','LineWidth', 1)
+        yline(0,'k-','LineWidth', 1)
+
+        % take the x and y
+        XV = sbd.SacEnd2EAngWrapFlip(datas1); % use the eye direction as y axis
+        % I have to flip on the y axis for curvature...
+        if iCond <=4
+            YV = sbd.SacCurPara_PPD_AmpDir(datas1);
+        else
+            YV = -sbd.SacCurPara_PPD_AmpDir(datas1);
+        end
+
+        % plot the x and y
+        scatter(XV, YV, 'MarkerFaceColor',colorRGB(iCond,:),'MarkerEdgeColor','none');
+
+        %%%%% plot the moving average %%%%%
+        % do the moving average
+        [XAve, YAve, YStd] = F_CartScaSlidWin_PolData1(winSize,stepSize,XV',YV',winRange);
+
+        %%%%% plot the bootstrap moving average %%%%%
+        ReTime = 1000; SampS = length(XV);
+        YBoots = F_BootSCartSlidWin3(XV',YV',SampS,ReTime,winSize,stepSize,winRange);
+        % [YBootS, ~] = F_CartPlot_BootS_CircMean(XV,YV,ReTime,winSize,stepSize,winRange);
+        % XAve = YBoots{iCond}.SampXAveAve;
+        YAveBoots = YBoots.SampYAveAve;
+        YAveBootsAll = YBoots.SampYAve;
+        YAveUCI95Boots = YBoots.SampYUCI95Ave;
+        YAveLCI95Boots = YBoots.SampYLCI95Ave;
+
+        % use boundedline to plot which can also skip the nan point
+        [hl1,hp] = boundedline(XAve,YAveBoots,[YAveLCI95Boots;YAveUCI95Boots]');
+        set(hl1,'color','k','LineStyle','-','LineWidth',1.5);
+        set(hp,'FaceColor',colorRGB1(iCond,:),'FaceAlpha',0.7,'EdgeColor','none')
+
+        %%%%% plot the Shuffle moving average
+        YShuffS = F_ShuffTest1(XV',YV',ReTime,winSize,stepSize,winRange);
+        YAveShuff = YShuffS.ShuffYAveAve;
+        YAveShuffAll = YShuffS.ShuffYAve;
+        YAveUCI95Shuff = YShuffS.ShuffYUCI95Ave;
+        YAveLCI95Shuff = YShuffS.ShuffYLCI95Ave;
+
+        % use boundedline to plot which can also skip the nan point
+        [hl2,hp] = boundedline(XAve,YAveShuff,[YAveLCI95Shuff;YAveUCI95Shuff]');
+        set(hl2,'color','k','LineStyle','--','LineWidth',1.5);
+        set(hp,'FaceColor',[0.4 0.4 0.4],'FaceAlpha',0.5,'EdgeColor','none')
+
+        xticks(deg2rad([0,90,180,270,360]))
+        xticklabels([90,180,270,0,90])
+        xlim(deg2rad([-5,365]))
+
+        ylim(ylimCurOri)
+
+        title(LegText{iCond});
+        if iCond == 1
+            xlabel('Eye Direction at Sacc End')
+            ylabel('Sacc Cur')
+        end
+        set(gca,'Fontsize',16)
+
+        % save data for each condition
+        CurEyeVelE_40_2_CWFlip.Condi(iCond) = iCond;
+        CurEyeVelE_40_2_CWFlip.datas1(iCond) = {datas1};
+        CurEyeVelE_40_2_CWFlip.XV(iCond) = {XV};
+        CurEyeVelE_40_2_CWFlip.YV(iCond) = {YV};
+        CurEyeVelE_40_2_CWFlip.XAve(iCond) = {XAve};
+        CurEyeVelE_40_2_CWFlip.YAve(iCond) = {YAve};
+        CurEyeVelE_40_2_CWFlip.YStd(iCond) = {YStd};
+        CurEyeVelE_40_2_CWFlip.YBoots(iCond) = {YBoots};
+        CurEyeVelE_40_2_CWFlip.YShuffS(iCond) = {YShuffS};
+
+    end
+
+    sgtitle(PartInfo.Names{iSubj})
+
+    % save data for all conditions into each participants
+    DataAll1(iSubj).sbd.CurEyeVelE_40_2_CWFlip = CurEyeVelE_40_2_CWFlip;
+
+    % % save figure
+    savefig(gcf,[ResultDir,'Cur_Eye_Vel_40_2_CWFlip_',PartInfo.Names{iSubj},'.fig']);
+    savebigPNG(gcf, [ResultDir,'Cur_Eye_Vel_40_2_CWFlip_',PartInfo.Names{iSubj},'.png'])
+end
+
+%% 1.1. The Original direction error, sinewave and FT fit, per speed
+winSize = pi/4.5; %pi/6: 30°, pi/4: 45° 
+stepSize = pi/90; % pi/20: 9°, pi/90: 2°
+%stepSize = pi/36; %stepSize = pi/20; 
+winRange = [0,2*pi];
+
+for iSubj = 1:SubjSize
+    iFigAcc = iFigAcc+1;
+    figure(iFigAcc)
+    set(gcf,'Position',[1,154,854,712]);
+
+    % create a table to save data
+    numRows = 4; varNames = {'Condi','datas1','datas1CCW','datas1CW','XV','YV','XAve','YAve','YStd','YBoots'};
+    varTypes = {'double','cell','cell','cell','cell','cell','cell','cell','cell','cell'};
+    % 30 means window size, 2 means step size
+    CurEyeSpdE_40_2 = table('Size',[numRows,length(varNames)],'VariableTypes',varTypes,'VariableNames',varNames);
+    
+    sbd = DataAll1(iSubj).sbd;
+    t = tiledlayout('flow');
+    
+        for iCond = CondIComp(1,:)
+            nexttile
+            % if iCond == 5
+            %     set(gca, 'Visible', 'off'); % This hides the (2,1) tile
+            %     nexttile; % This creates the (2,1) tile
+            % end
+            % find both x and y
+            datas1 = find(([sbd.TarDir] == iCond | [sbd.TarDir] == CondIComp(2,iCond))...
+                & ([sbd.TrialStatus] == 1 | [sbd.TrialStatus] == 5));
+            % seperate into CCW and CW
+            datas1CCW = find([sbd.TarDir] == iCond & ([sbd.TrialStatus] == 1 | [sbd.TrialStatus] == 5));
+            datas1CW = find([sbd.TarDir] == CondIComp(2,iCond) & ([sbd.TrialStatus] == 1 | [sbd.TrialStatus] == 5));
+
+            % plot the xline and yline
+            hold on
+            xline(deg2rad([0,90,180,270,360]),'k-','LineWidth', 1)
+            yline(0,'k-','LineWidth', 1)
+
+            % take the x and y
+            if iCond ==1 % stationary conditon
+                XV = sbd.SacEnd2EAngWrapFlip(datas1);
+                YV = sbd.SacCurPara_PPD_AmpDir(datas1);
+            else
+                XV = [sbd.SacEnd2EAngWrapFlip(datas1CCW),sbd.SacEnd2EAngWrapFlip(datas1CW)];
+                YV = [sbd.SacCurPara_PPD_AmpDir(datas1CCW),-sbd.SacCurPara_PPD_AmpDir(datas1CW)];
+            end
+
+            % plot the x and y
+            scatter(XV, YV, 'MarkerFaceColor',colorRGB(iCond,:),'MarkerEdgeColor','none');
+
+            %%%%% plot the moving average %%%%%
+            % do the moving average
+            [XAve, YAve, YStd] = F_CartScaSlidWin_PolData1(winSize,stepSize,XV',YV',winRange);
+            % % Plot the moving average results
+            % aa = plot(XAve, YAve, 'k--', 'LineWidth', 1.5);
+            % fill([XAve - YStd, fliplr(XAve + YStd)], [YAve - YStd, fliplr(YAve + YStd)],...
+            %     colorRGB1(iCond,:), 'FaceAlpha', 0.3, 'EdgeColor', 'none');
+
+            %%%%% plot the bootstrap moving average %%%%%
+            ReTime = 1000; SampS = length(XV);
+            YBoots = F_BootSCartSlidWin3(XV',YV',SampS,ReTime,winSize,stepSize,winRange);
+            % [YBootS, ~] = F_CartPlot_BootS_CircMean(XV,YV,ReTime,winSize,stepSize,winRange);
+            % XAve = YBoots{iCond}.SampXAveAve;
+            YAveBoots = YBoots.SampYAveAve;
+            YAveBootsAll = YBoots.SampYAve;
+            YAveUCI95Boots = YBoots.SampYUCI95Ave;
+            YAveLCI95Boots = YBoots.SampYLCI95Ave;
+
+            % use boundedline to plot which can also skip the nan point
+            [hl1,hp] = boundedline(XAve,YAveBoots,[YAveLCI95Boots;YAveUCI95Boots]');
+            set(hl1,'color','k','LineStyle','-','LineWidth',1.5);
+            set(hp,'FaceColor',colorRGB1(iCond,:),'FaceAlpha',0.7,'EdgeColor','none')
+
+            %%%%% plot the Shuffle moving average
+            YShuffS = F_ShuffTest2(XV',YV',ReTime,winSize,stepSize,winRange);
+            YAveShuff = YShuffS.ShuffYAveAve;
+            YAveShuffAll = YShuffS.ShuffYAve;
+            YAveUCI95Shuff = YShuffS.ShuffYUCI95Ave;
+            YAveLCI95Shuff = YShuffS.ShuffYLCI95Ave;
+
+            % use boundedline to plot which can also skip the nan point
+            [hl2,hp] = boundedline(XAve,YAveShuff,[YAveLCI95Shuff;YAveUCI95Shuff]');
+            set(hl2,'color','k','LineStyle','--','LineWidth',1.5);
+            set(hp,'FaceColor',[0.4 0.4 0.4],'FaceAlpha',0.5,'EdgeColor','none')
+
+            % % mark the data above or below chance level
+            % % Above shuffle level
+            % scatter(XAve(YAveBoots>(YAveUCI95Shuff+YAveShuff)),YAveBoots(YAveBoots>(YAveUCI95Shuff+YAveShuff)),'r.','LineWidth',10)
+            % % Below shuffle level
+            % scatter(XAve(YAveBoots<(YAveShuff-YAveLCI95Shuff)),YAveBoots(YAveBoots<(YAveShuff-YAveLCI95Shuff)),'r.','LineWidth',10)
+            % try to use the more correct way to do this
+            YAve_BootShuff_Diff = YAveBootsAll - YAveShuffAll;
+            YAve_BootShuff_DiffLCI95 = prctile(YAve_BootShuff_Diff, 2.5);
+            YAve_BootShuff_DiffUCI95 = prctile(YAve_BootShuff_Diff, 97.5);
+            % Above chance level
+            scatter(XAve(YAve_BootShuff_DiffLCI95>0),YAveBoots(YAve_BootShuff_DiffLCI95>0),'r.','LineWidth',10)
+            % Below chance level
+            scatter(XAve(YAve_BootShuff_DiffUCI95<0),YAveBoots(YAve_BootShuff_DiffUCI95<0),'r.','LineWidth',10)
+
+            YShuffS.YAve_BootShuff_Diff = YAve_BootShuff_Diff;
+            YShuffS.YAve_BootShuff_DiffLCI95 = YAve_BootShuff_DiffLCI95;
+            YShuffS.YAve_BootShuff_DiffUCI95 = YAve_BootShuff_DiffUCI95;
+
+            xticks(deg2rad([0,90,180,270,360]))
+            xticklabels([90,180,270,0,90])
+            xlim(deg2rad([-5,365]))
+
+            ylim([-0.5,0.5])
+
+            title(SpdName{iCond});
+            if iCond == 1
+                xlabel('Eye Direction at Sacc End, °')
+                ylabel('Sacc Cur')
+            end
+            set(gca,'Fontsize',16)
+
+            % save data for each condition
+            CurEyeSpdE_40_2.Condi(iCond) = iCond;
+            CurEyeSpdE_40_2.datas1(iCond) = {datas1};
+            CurEyeSpdE_40_2.datas1CCW(iCond) = {datas1CCW};
+            CurEyeSpdE_40_2.datas1CW(iCond) = {datas1CW};
+            CurEyeSpdE_40_2.XV(iCond) = {XV};
+            CurEyeSpdE_40_2.YV(iCond) = {YV};
+            CurEyeSpdE_40_2.XAve(iCond) = {XAve};
+            CurEyeSpdE_40_2.YAve(iCond) = {YAve};
+            CurEyeSpdE_40_2.YStd(iCond) = {YStd};
+            CurEyeSpdE_40_2.YBoots(iCond) = {YBoots};
+            CurEyeSpdE_40_2.YShuffS(iCond) = {YShuffS};
+
+        end
+
+    sgtitle(PartInfo.Names{iSubj})
+
+    % save data for all conditions into each participants
+    DataAll1(iSubj).sbd.CurEyeSpdE_40_2 = CurEyeSpdE_40_2;
+    % 
+    % % % save figure
+    savefig(gcf,[ResultDir,'Cur_Eye_Spd_40_2_',PartInfo.Names{iSubj},'.fig']);
+    savebigPNG(gcf, [ResultDir,'Cur_Eye_Spd_40_2_',PartInfo.Names{iSubj},'.png'])
+end
+
+%% 1.2 proove that I can combine CCW and flipped CW
+iFigAcc = iFigAcc+1;
+figure(iFigAcc)
+set(gcf,'Position',[1,154,854,712]);
+
+t = tiledlayout('flow');
+
+XAve = DataAll1(1).sbd.CurEyeVelE_40_2_CWFlip.XAve{1};
+YBootsAllAveCCW = zeros(4,length(XAve));
+YBootsAllStdCCW = zeros(4,length(XAve));
+YBootsAllAveflipCW = zeros(4,length(XAve));
+YBootsAllStdflipCW = zeros(4,length(XAve));
+
+for iCond = CondIComp(1,2:end)
+    nexttile
+    % insert the data
+    YBootsAllCCW = zeros(SubjSize,length(XAve));
+    YBootsAllflipCW = zeros(SubjSize,length(XAve));
+    hold on
+    for iSubj = 1:SubjSize
+        CurEyeVelE_40_2_CWFlip = DataAll1(iSubj).sbd.CurEyeVelE_40_2_CWFlip;
+        % plot the CCW
+        YBootsAllCCW(iSubj,:) = CurEyeVelE_40_2_CWFlip.YBoots{iCond}.SampYAveAve;
+        plot(XAve,YBootsAllCCW(iSubj,:),'color',colorRGB1(iCond,:),'LineStyle','-','LineWidth',1)
+        % plot the flipped CW
+        YBootsAllflipCW(iSubj,:) = CurEyeVelE_40_2_CWFlip.YBoots{iCond+3}.SampYAveAve;
+        plot(XAve,YBootsAllflipCW(iSubj,:),'color',colorRGB1(iCond,:),'LineStyle','--','LineWidth',1)
+    
+    end
+    YBootsAllAveCCW(iCond,:) = circ_mean_nan(YBootsAllCCW);
+    YBootsAllStdCCW(iCond,:) = circ_std_nan(YBootsAllCCW);
+
+    YBootsAllAveflipCW(iCond,:) = circ_mean_nan(YBootsAllflipCW);
+    YBootsAllStdflipCW(iCond,:) = circ_std_nan(YBootsAllflipCW);
+
+    %%%%% plot the average dir error %%%%%
+    % use boundedline to plot which can also skip the nan point
+    % plot the CCW
+    [hl1,hp] = boundedline(XAve,YBootsAllAveCCW(iCond,:),YBootsAllStdCCW(iCond,:));
+    set(hl1,'color','k','LineStyle','-','LineWidth',2.5);
+    set(hp,'FaceColor',colorRGB2(iCond,:),'FaceAlpha',0.4,'EdgeColor','none')
+
+    % plot the flipped CW
+    [hl2,hp] = boundedline(XAve,YBootsAllAveflipCW(iCond,:),YBootsAllStdflipCW(iCond,:));
+    set(hl2,'color','k','LineStyle','--','LineWidth',2.5);
+    set(hp,'FaceColor',colorRGB2(iCond,:),'FaceAlpha',0.4,'EdgeColor','none')
+
+    % % test the permutest stats zeros(size(SampYAveAveAllCondi{iCond}'))
+    [clusters, p_values, ~, ~ ] = permutest_omitNan(YBootsAllCCW', YBootsAllflipCW','true', 0.05, 1000, 'true');
+    F_CartPlotSigBar_Cluster(clusters, XAve, p_values, 0.05, 0.8);
+    hold off
+
+    legend([hl1,hl2],{'CCW','flipped CW'},'Box','on','AutoUpdate','off','FontSize',12,'Location','best')
+
+    xticks(deg2rad([0,90,180,270,360]))
+    xticklabels([90,180,270,0,90])
+    xlim(deg2rad([-5,365]))
+
+    ylim([-1,1])
+
+    xline(deg2rad([0,90,180,270,360]),'k:','LineWidth', 1.5)
+    yline(0,'k:','LineWidth', 1.5)
+    hold off
+
+    if iCond == 1
+        xlabel('Eye Dir at Sacc End, deg')
+        ylabel('Sacc Cur')
+    end
+
+    title(LegText{iCond},'FontWeight','normal')
+    set(gca,'FontSize',16)
+
+    GroupData.CurEyeEAvg_CCW_fCW_40_2.clusters{iCond} = clusters;
+    GroupData.CurEyeEAvg_CCW_fCW_40_2.p_values{iCond} = p_values;
+
+end
+
+savefig(gcf,[ResultDir,'Cur_Eye_Spd_CCW_fCW_40_2','.fig']);
+savebigPNG(gcf, [ResultDir,'Cur_Eye_Spd_CCW_fCW_40_2','.png'])
+
+GroupData.CurEyeEAvg_CCW_fCW_40_2.XAve = XAve;
+GroupData.CurEyeEAvg_CCW_fCW_40_2.YBootsAllCCW = YBootsAllCCW;
+GroupData.CurEyeEAvg_CCW_fCW_40_2.YBootsAllflipCW = YBootsAllflipCW;
+GroupData.CurEyeEAvg_CCW_fCW_40_2.YBootsAllAveCCW = YBootsAllAveCCW;
+GroupData.CurEyeEAvg_CCW_fCW_40_2.YBootsAllStdCCW = YBootsAllStdCCW;
+GroupData.CurEyeEAvg_CCW_fCW_40_2.YBootsAllAveflipCW = YBootsAllAveflipCW;
+GroupData.CurEyeEAvg_CCW_fCW_40_2.YBootsAllStdflipCW = YBootsAllStdflipCW;
+
+
+%% 2. Dir Error, all participants, sinFit
+iFigAcc = iFigAcc+1;
+figure(iFigAcc)
+set(gcf,'Position',[1,154,854,712]);
+
+t = tiledlayout('flow');
+
+XAve = DataAll1(1).sbd.CurEyeSpdE_40_2.XAve{1};
+YBootsAllAve = zeros(height(DataAll1(1).sbd.CurEyeSpdE_40_2),length(XAve));
+YBootsAllStd = zeros(height(DataAll1(1).sbd.CurEyeSpdE_40_2),length(XAve));
+YShuffAllAve = zeros(height(DataAll1(1).sbd.CurEyeSpdE_40_2),length(XAve));
+YShuffAllStd = zeros(height(DataAll1(1).sbd.CurEyeSpdE_40_2),length(XAve));
+
+for iCond = CondIComp(1,1:end)
+    nexttile
+    % insert the data
+    YBootsAll = zeros(SubjSize,length(XAve));
+    YShuffAll = zeros(SubjSize,length(XAve));
+    hold on
+
+    %%%%% get the individual curvature shuffle
+    for iSubj = 1:SubjSize
+        CurEyeSpdE_40_2 = DataAll1(iSubj).sbd.CurEyeSpdE_40_2;
+        YBootsAll(iSubj,:) = CurEyeSpdE_40_2.YBoots{iCond}.SampYAveAve;
+        plot(XAve,YBootsAll(iSubj,:),'color',colorRGB1(iCond,:),'LineStyle','-','LineWidth',1)
+    end
+    YBootsAllAve(iCond,:) = mean(YBootsAll,'omitmissing');
+    YBootsAllStd(iCond,:) = std(YBootsAll,'omitmissing');
+
+    %%%%% plot the average cur %%%%%
+    % use boundedline to plot which can also skip the nan point
+    [hl1,hp] = boundedline(XAve,YBootsAllAve(iCond,:),YBootsAllStd(iCond,:));
+    set(hl1,'color','k','LineStyle','-','LineWidth',2.5);
+    set(hp,'FaceColor',colorRGB2(iCond,:),'FaceAlpha',0.4,'EdgeColor','none')
+
+    %%%%% get the individual curvature shuffle
+    for iSubj = 1:SubjSize
+        CurEyeSpdE_40_2 = DataAll1(iSubj).sbd.CurEyeSpdE_40_2;
+        YShuffAll(iSubj,:) = CurEyeSpdE_40_2.YShuffS{iCond}.ShuffYAveAve;
+        % plot(XAve,YBootsAll(iSubj,:),'color',colorRGB1(iCond,:),'LineStyle','-','LineWidth',1)
+    end
+    YShuffAllAve(iCond,:) = mean(YShuffAll,'omitmissing');
+    YShuffAllStd(iCond,:) = std(YShuffAll,'omitmissing');
+
+    %%%%% plot the average shuffle dir error %%%%%
+    % use boundedline to plot which can also skip the nan point
+    [hl1,hp] = boundedline(XAve,YShuffAllAve(iCond,:),YShuffAllStd(iCond,:));
+    set(hl1,'color','k','LineStyle','--','LineWidth',2.5);
+    set(hp,'FaceColor',[0.4 0.4 0.4],'FaceAlpha',0.4,'EdgeColor','none')
+
+    xticks(deg2rad([0,90,180,270,360]))
+    xticklabels([90,180,270,0,90])
+    xlim(deg2rad([-5,365]))
+
+    ylim([-0.5,0.5])
+
+    xline(deg2rad([0,90,180,270,360]),'k:','LineWidth', 1.5)
+    yline(0,'k:','LineWidth', 1.5)
+    hold off
+
+    if iCond == 1
+        xlabel('Eye Dir at Sacc End, deg')
+        ylabel('Sacc Cur')
+    end
+
+    title(LegText{iCond},'FontWeight','normal')
+    set(gca,'FontSize',16)
+end
+
+% savefig(gcf,[ResultDir,'Cur_Eye_Spd_AllCondi_40_2_','.fig']);
+% savebigPNG(gcf, [ResultDir,'Cur_Eye_Spd_AllCondi_40_2_','.png'])
+
+GroupData.CurEyeSpdEAvg_40_2.XAve = XAve;
+GroupData.CurEyeSpdEAvg_40_2.YBootsAll = YBootsAll;
+GroupData.CurEyeSpdEAvg_40_2.YBootsAllAve = YBootsAllAve;
+GroupData.CurEyeSpdEAvg_40_2.YBootsAllStd = YBootsAllStd;
+GroupData.CurEyeSpdEAvg_40_2.YShuffAll = YShuffAll;
+GroupData.CurEyeSpdEAvg_40_2.YShuffAllAve = YShuffAllAve;
+GroupData.CurEyeSpdEAvg_40_2.YShuffAllStd = YShuffAllStd;
+
+%% 3. the bootstrap and shuffling of circ_xcorr on Curvature data, stationary and moving conditions
+
+ReTime = 1000;
+for iSubj = 1:SubjSize
+    sbd = DataAll1(iSubj).sbd;
+    iFigAcc = iFigAcc +1;
+    figure(iFigAcc)
+    set(gcf,'Position',[1,154,1444,712]);
+    iSubFig = 0;
+
+    % take the stationary condition
+    XVsta = sbd.CurEyeSpdE_40_2.XV{1};
+    YVsta = sbd.CurEyeSpdE_40_2.YV{1};
+    XAvesta = sbd.CurEyeSpdE_40_2.XAve{1};
+    YAvesta = sbd.CurEyeSpdE_40_2.YAve{1};
+    YBootssta = sbd.CurEyeSpdE_40_2.YBoots{1}.SampYAveAve;
+    YBootsstaAll = sbd.CurEyeSpdE_40_2.YBoots{1}.SampYAve;
+    YShuffstaAll = sbd.CurEyeSpdE_40_2.YShuffS{1}.ShuffYAve;
+
+    for iCond = 2:4
+        iSubFig = iSubFig+1;
+        % take the moving condition data
+        XV = sbd.CurEyeSpdE_40_2.XV{iCond};
+        YV = sbd.CurEyeSpdE_40_2.YV{iCond};
+        XAve = sbd.CurEyeSpdE_40_2.XAve{iCond};
+        YAve = sbd.CurEyeSpdE_40_2.YAve{iCond};
+        YBoots = sbd.CurEyeSpdE_40_2.YBoots{iCond}.SampYAveAve;
+        YBootsAll = sbd.CurEyeSpdE_40_2.YBoots{iCond}.SampYAve;
+        YShuffAll = sbd.CurEyeSpdE_40_2.YShuffS{iCond}.ShuffYAve;
+
+        %%%%% stationary and moving conditions %%%%%
+        subplot(2,3,iSubFig)
+        hold on
+        xline(deg2rad([0,90,180,270,360]),'k--','LineWidth', 1)
+        yline(0,'k--','LineWidth', 1)
+        % plot the stationary condition
+        scatter(XVsta, YVsta, 'MarkerFaceColor',colorRGB(1,:),'MarkerEdgeColor','none');
+        % plot the moving condition
+        scatter(XV, YV, 'MarkerFaceColor',colorRGB(iCond,:),'MarkerEdgeColor','none');
+
+        % plot the stationary and moving bootstrap
+        plot(XAvesta,YBootssta,'k--','LineWidth',2);
+        plot(XAve,YBoots,'k-','LineWidth',2);
+        hold off
+
+        xticks(deg2rad([0,90,180,270,360]))
+        xticklabels([90,180,270,0,90])
+        xlim(deg2rad([-5,365]))
+
+        ylim([-0.5,0.5])
+
+        title(LegText{iCond},'FontWeight','normal');
+        if iCond == 2 || iCond == 5
+            xlabel('Eye Direction at Sacc End, °')
+            ylabel('Sacc Cur')
+        end
+        set(gca,'Fontsize',16)
+
+        %%%%% xcorr normalized one %%%%%
+        subplot(2,3,iSubFig+3);
+        hold on
+        XzBoots = F_BootSCircXCorr(XAve, YBootsAll, YBootsstaAll, YBootsAll, YShuffstaAll, ReTime);
+        % XrBoots = sbd.CurEyeSpdE_40_2.XrBoots{iCond};
+
+        % [hl1,hp] = boundedline(XzBoots.lagsX,XzBoots.zBootsAvg,[XzBoots.zBootsLCI90Diff;XzBoots.zBootsUCI95Diff]');
+        [hl1,hp] = boundedline(XzBoots.lagsX,XzBoots.zBootsAvg,[XzBoots.zBootsLCI95Diff;XzBoots.zBootsUCI95Diff]');
+        set(hl1,'color','k','LineStyle','-','LineWidth',1.5);
+        set(hp,'FaceColor',colorRGB(iCond,:),'FaceAlpha',0.6,'EdgeColor','none')
+
+        % [hl2,hp] = boundedline(XzBoots.lagsX,XzBoots.zShuffAvg,[XzBoots.zShuffLCI90Diff;XzBoots.zShuffUCI95Diff]');
+        [hl2,hp] = boundedline(XzBoots.lagsX,XzBoots.zShuffAvg,[XzBoots.zShuffLCI95Diff;XzBoots.zShuffUCI95Diff]');
+        set(hl2,'color','k','LineStyle','--','LineWidth',1.5);
+        set(hp,'FaceColor',[0.3 0.3 0.3],'FaceAlpha',0.2,'EdgeColor','none')
+
+
+        lagsX = XzBoots.lagsX;
+        % lagsX = cumsum(XAve(2:end) - XAve(1:end-1));
+        % lagsX = [-fliplr(lagsX),0,lagsX];
+        % % [r,~] = xcorr(YBootsDeMean,YBootsstaDeMean,'normalized');
+        % [r, ~, ~] = circxcorr(YBoots, YBootssta, length(XAve)-1, 'loop');
+        % % [r,~] = cxcorr(YBootsDeMean,YBootsstaDeMean);
+        % r = sbd.CurEyeSpdE_40_2.r_Avg{iCond};
+        % scatter(lagsX,r,50,colorRGB2(iCond,:),'MarkerFaceColor','none','LineWidth',0.3)
+
+        uistack(hl1, 'top')
+
+        % mark the significancy
+        % pmask = XzBoots.zDiffLCI95 >=0 | XzBoots.zDiffUCI95 <=0; % sig ==1, non sig ==0
+        % mark the significancy where 0.1 is significant
+        pmask = XzBoots.zDiffLCI95 >=0 | XzBoots.zDiffUCI95 <=0; % sig ==1, non sig ==0
+        pmask = ~pmask;
+        % pmask = sbd.CurEyeSpdE_40_2.pmask{iCond};
+        F_CartPlotSigBar(lagsX, pmask, alpha, 1.8);
+
+        % check the closet peak r and see if its sig
+        zAvg = XzBoots.zBootsAvg;
+        % find the local peak
+        [zmaxs, Locs] = findpeaks(zAvg,'MinPeakDistance', 10);
+        % only cares about the positive relationship
+        Locs(zmaxs<0) = []; zmaxs(zmaxs<0) = [];
+        lagsXmaxs = lagsX(Locs);
+        % find the coset peak close to zero
+        [~,Idx_Close0] = min(abs(lagsXmaxs));
+        zmax = zmaxs(Idx_Close0);
+        zlagsXmax = lagsXmaxs(Idx_Close0);
+        zLocMax = Locs(Idx_Close0);
+        % find if at this closet peak the p is significant
+        zpmax = pmask(zLocMax);
+        % plot the prak r line
+        if zpmax < 1
+            xline(zlagsXmax,'k-','LineWidth',1)
+        else
+            xline(zlagsXmax,'k--','LineWidth',1)
+        end
+        text(deg2rad(200),-1.6,{['z=',num2str(zmax,'%.2f')],['lags=',num2str(rad2deg(zlagsXmax),'%.2f')]},'FontSize',14);
+
+        hold off
+        xticks(deg2rad(-360:90:360))
+        xticklabels(-360:90:360)
+        ylim([-2,2])
+        xline(deg2rad(-360:90:360),'LineWidth',0.8,'LineStyle',':');
+        yline(0,'LineWidth',0.8,'LineStyle',':')
+        if iCond == 2
+            xlabel('Rotation')
+            % ylabel('r, normalized xcorr')
+            ylabel('z, cxcorr')
+        end
+        set(gca,'Fontsize',16)
+        %
+        % save the data into sbd.CurEyeSpdE_40_2
+
+        sbd.CurEyeSpdE_40_2.XzBoots_M2S{iCond} = XzBoots;
+        % sbd.CurEyeSpdE_40_2.zpmask_M2S_90{iCond} = pmask; % CI at 90 % instead of 95
+        % sbd.CurEyeSpdE_40_2.zlagsX_Avg_M2S_90{iCond} = lagsX;
+        sbd.CurEyeSpdE_40_2.zpmask_M2S{iCond} = pmask;
+        sbd.CurEyeSpdE_40_2.zlagsX_Avg_M2S{iCond} = lagsX;
+        sbd.CurEyeSpdE_40_2.zmaxs_M2S{iCond} = zmaxs;
+        sbd.CurEyeSpdE_40_2.zLocs_M2S{iCond} = Locs;
+        sbd.CurEyeSpdE_40_2.zlagsXmaxs_M2S{iCond} = lagsXmaxs;
+        sbd.CurEyeSpdE_40_2.zmax_M2S(iCond) = zmax;
+        sbd.CurEyeSpdE_40_2.zlagsXmax_M2S(iCond) = zlagsXmax;
+        sbd.CurEyeSpdE_40_2.zLocMax_M2S(iCond) = zLocMax;
+        sbd.CurEyeSpdE_40_2.zpmax_M2S(iCond) = zpmax;
+
+    end
+    sgtitle(PartInfo.Names{iSubj})
+    %
+    DataAll1(iSubj).sbd.CurEyeSpdE_40_2 = sbd.CurEyeSpdE_40_2;
+    % % save this figure: phase shift from
+    savefig(gcf,[ResultDir,'Cur_Eye_Spd_Circxcorr_r2z_Stat_',PartInfo.Names{iSubj},'_1.fig']);
+    savebigPNG(gcf, [ResultDir,'Cur_Eye_Spd_Circxcorr_r2z_Stat_',PartInfo.Names{iSubj},'_1.png'])
+end
+
+%% 4. the bootstrap and shuffling of circ_xcorr on direction error data, between moving conditions
+ReTime = 1000;
+CompGrp = [3,2;4,2;4,3]; %30 with 15, 45 with 15, 45 with 30
+CompGrpTt = {'30 to 15','45 to 15', '45 to 30'};
+for iSubj = 1:SubjSize
+    sbd = DataAll1(iSubj).sbd;
+    iFigAcc = iFigAcc +1;
+    figure(iFigAcc)
+    set(gcf,'Position',[1,154,1444,712]);
+
+    for iComp = 1:3 % length of compgrp
+        iCond1 = CompGrp(iComp,1); iCond2 = CompGrp(iComp,2);
+        % take the moving condition data 1
+        XV1 = sbd.CurEyeSpdE_40_2.XV{iCond1};
+        YV1 = sbd.CurEyeSpdE_40_2.YV{iCond1};
+        XAve1 = sbd.CurEyeSpdE_40_2.XAve{iCond1};
+        YAve1 = sbd.CurEyeSpdE_40_2.YAve{iCond1};
+        YBoots1 = sbd.CurEyeSpdE_40_2.YBoots{iCond1}.SampYAveAve;
+        YBootsAll1 = sbd.CurEyeSpdE_40_2.YBoots{iCond1}.SampYAve;
+        YShuffAll1 = sbd.CurEyeSpdE_40_2.YShuffS{iCond1}.ShuffYAve;
+        % take the moving condition data 2
+        XV2 = sbd.CurEyeSpdE_40_2.XV{iCond2};
+        YV2 = sbd.CurEyeSpdE_40_2.YV{iCond2};
+        XAve2 = sbd.CurEyeSpdE_40_2.XAve{iCond2};
+        YAve2 = sbd.CurEyeSpdE_40_2.YAve{iCond2};
+        YBoots2 = sbd.CurEyeSpdE_40_2.YBoots{iCond2}.SampYAveAve;
+        YBootsAll2 = sbd.CurEyeSpdE_40_2.YBoots{iCond2}.SampYAve;
+        YShuffAll2 = sbd.CurEyeSpdE_40_2.YShuffS{iCond2}.ShuffYAve;
+
+        %%%%% stationary and moving conditions %%%%%
+        subplot(2,3,iComp)
+        hold on
+        xline(deg2rad([0,90,180,270,360]),'k--','LineWidth', 1)
+        yline(0,'k--','LineWidth', 1)
+        % plot the moving condition 2
+        scatter(XV2, YV2, 'MarkerFaceColor',colorRGB1(iCond2,:),'MarkerEdgeColor','none','MarkerFaceAlpha',0.6);
+        % plot the moving condition 1
+        scatter(XV1, YV1, 'MarkerFaceColor',colorRGB1(iCond1,:),'MarkerEdgeColor','none','MarkerFaceAlpha',0.6);
+
+        % plot the stationary and moving bootstrap
+        plot(XAve2,YBoots2,'Color',colorRGB2(iCond2,:),'LineWidth',2);
+        plot(XAve1,YBoots1,'Color',colorRGB2(iCond1,:),'LineWidth',2);
+        hold off
+
+        xticks(deg2rad([0,90,180,270,360]))
+        xticklabels([90,180,270,0,90])
+        xlim(deg2rad([-5,365]))
+
+        ylim([-0.5,0.5])
+
+        title(CompGrpTt{iComp},'FontWeight','normal');
+        if iComp == 1
+            xlabel('Eye Direction at Sacc End, °')
+            ylabel('Sacc Cur')
+        end
+        set(gca,'Fontsize',16)
+
+        %%%%% xcorr normalized one %%%%%
+        subplot(2,3,iComp+3);
+        hold on
+        XzBoots = F_BootSCircXCorr(XAve1, YBootsAll1, YBootsAll2, YBootsAll1, YShuffAll2, ReTime);
+        % XzBoots = sbd.CurEyeSpdE_40_2.XrBoots_M2M{iComp};
+
+        [hl1,hp] = boundedline(XzBoots.lagsX,XzBoots.zBootsAvg,[XzBoots.zBootsLCI95Diff;XzBoots.zBootsUCI95Diff]');
+        set(hl1,'color','k','LineStyle','-','LineWidth',1.5);
+        set(hp,'FaceColor',colorRGB(iCond1,:),'FaceAlpha',0.6,'EdgeColor','none')
+
+        [hl2,hp] = boundedline(XzBoots.lagsX,XzBoots.zShuffAvg,[XzBoots.zShuffLCI95Diff;XzBoots.zShuffUCI95Diff]');
+        set(hl2,'color','k','LineStyle','--','LineWidth',1.5);
+        set(hp,'FaceColor',[0.3 0.3 0.3],'FaceAlpha',0.2,'EdgeColor','none')
+
+        lagsX = XzBoots.lagsX;
+        % % lagsX = cumsum(XAve1(2:end) - XAve1(1:end-1));
+        % % lagsX = [-fliplr(lagsX),0,lagsX];
+        % % [r,~] = xcorr(YBootsDeMean,YBootsstaDeMean,'normalized');
+        % [r, ~, ~] = circxcorr(YBoots1, YBoots2, length(XAve1)-1, 'loop');
+        % % [r,~] = cxcorr(YBootsDeMean,YBootsstaDeMean);
+        % r = sbd.CurEyeSpdE_40_2.r_Avg_M2M{iComp};
+        % scatter(lagsX,r,50,colorRGB2(iCond1,:),'MarkerFaceColor','none','LineWidth',0.3)
+
+        uistack(hl1, 'top')
+
+        % % mark the significancy
+        pmask = XzBoots.zDiffLCI95 >=0 | XzBoots.zDiffUCI95 <=0; % sig ==1, non sig ==0
+        pmask = ~pmask;
+        % pmask = sbd.CurEyeSpdE_40_2.pmask_M2M{iComp};
+        F_CartPlotSigBar(lagsX, pmask, alpha, 1.8);
+
+        % check the closet peak r and see if its sig
+        zAvg = XzBoots.zBootsAvg;
+        % find the local peak
+        [zmaxs, Locs] = findpeaks(zAvg,'MinPeakDistance', 10);
+        % only cares about the positive relationship
+        Locs(zmaxs<0) = []; zmaxs(zmaxs<0) = [];
+        lagsXmaxs = lagsX(Locs);
+        % find the coset peak close to zero
+        [~,Idx_Close0] = min(abs(lagsXmaxs));
+        zmax = zmaxs(Idx_Close0);
+        zlagsXmax = lagsXmaxs(Idx_Close0);
+        zLocMax = Locs(Idx_Close0);
+        % find if at this closet peak the p is significant
+        zpmax = pmask(zLocMax);
+        % plot the prak r line
+        if zpmax < 1
+            xline(zlagsXmax,'k-','LineWidth',1)
+        else
+            xline(zlagsXmax,'k--','LineWidth',1)
+        end
+        text(deg2rad(200),-1.6,{['r=',num2str(zmax,'%.2f')],['lags=',num2str(rad2deg(zlagsXmax),'%.2f')]},'FontSize',14);
+
+        hold off
+        xticks(deg2rad(-360:90:360))
+        xticklabels(-360:90:360)
+        ylim([-2,2])
+        xline(deg2rad(-360:90:360),'LineWidth',1,'LineStyle',':');
+        if iComp == 1
+            xlabel('Rotation')
+            % ylabel('r, normalized xcorr')
+            ylabel('z, cxcorr')
+        end
+        set(gca,'Fontsize',16)
+        %
+        % save the data into sbd.CurEyeSpdE_40_2
+        %
+        % sbd.CurEyeSpdE_40_2.CompGrp{iComp} = CompGrp;
+        % sbd.CurEyeSpdE_40_2.XrBoots_M2M{iComp} = XrBoots;
+        % sbd.CurEyeSpdE_40_2.pmask_M2M{iComp} = pmask;
+        % sbd.CurEyeSpdE_40_2.lagsX_Avg_M2M{iComp} = lagsX;
+        % sbd.CurEyeSpdE_40_2.r_Avg_M2M{iComp} = r;
+        % sbd.CurEyeSpdE_40_2.rmaxs_M2M{iComp} = zmaxs;
+        % sbd.CurEyeSpdE_40_2.Locs_M2M{iComp} = Locs;
+        % sbd.CurEyeSpdE_40_2.lagsXmaxs_M2M{iComp} = lagsXmaxs;
+        % sbd.CurEyeSpdE_40_2.rmax_M2M(iComp) = zmax;
+        % sbd.CurEyeSpdE_40_2.lagsXmax_M2M(iComp) = lagsXmax;
+        % sbd.CurEyeSpdE_40_2.LocMax_M2M(iComp) = LocMax;
+        % sbd.CurEyeSpdE_40_2.pmax_M2M(iComp) = pmax;
+        sbd.CurEyeSpdE_40_2.XzBoots_M2M{iComp} = XzBoots;
+        % sbd.CurEyeSpdE_40_2.zpmask_M2M_90{iComp} = pmask;
+        sbd.CurEyeSpdE_40_2.zpmask_M2M{iComp} = pmask;
+        sbd.CurEyeSpdE_40_2.zlagsX_Avg_M2M{iComp} = lagsX;
+        sbd.CurEyeSpdE_40_2.zmaxs_M2M{iComp} = zmaxs;
+        sbd.CurEyeSpdE_40_2.zLocs_M2M{iComp} = Locs;
+        sbd.CurEyeSpdE_40_2.zlagsXmaxs_M2M{iComp} = lagsXmaxs;
+        sbd.CurEyeSpdE_40_2.zmax_M2M(iComp) = zmax;
+        sbd.CurEyeSpdE_40_2.zlagsXmax_M2M(iComp) = zlagsXmax;
+        sbd.CurEyeSpdE_40_2.zLocMax_M2M(iComp) = zLocMax;
+        sbd.CurEyeSpdE_40_2.zpmax_M2M(iComp) = zpmax;
+
+    end
+    sgtitle(PartInfo.Names{iSubj})
+    %
+    DataAll1(iSubj).sbd.CurEyeSpdE_40_2 = sbd.CurEyeSpdE_40_2;
+    % % save this figure: phase shift from
+    savefig(gcf,[ResultDir,'Cur_Eye_Spd_Circxcorr_r2z_Stat_M2M_',PartInfo.Names{iSubj},'_1.fig']);
+    savebigPNG(gcf, [ResultDir,'Cur_Eye_Spd_Circxcorr_r2z_Stat_M2M_',PartInfo.Names{iSubj},'_1.png'])
+end
+
+
+%% 5. the ppl level of R value observation and chance on direction error, stationary to moving
+iCond = 0;
+ReTime = 1000;
+
+% % take all the bootstrap pool and shuffle pool from each subj
+% YBootsPoolAll = cell(4,1);
+% YShuffPoolAll = cell(4,1);
+% for iSubj = 1:SubjSize
+%     CurEyeSpdE_40_2 = DataAll1(iSubj).sbd.CurEyeSpdE_40_2;
+%     for iCond = CondIComp(1,:)
+%         YBootsPoolAll{iCond}{iSubj} = CurEyeSpdE_40_2.YBoots{iCond}.SampYAve;
+%         YShuffPoolAll{iCond}{iSubj} = CurEyeSpdE_40_2.YShuffS{iCond}.ShuffYAve;
+%     end
+% end
+% GroupData.CurEyeSpdEAvg_40_2.YBootsPoolAll = YBootsPoolAll;
+% GroupData.CurEyeSpdEAvg_40_2.YShuffPoolAll = YShuffPoolAll;
+
+XAve = GroupData.CurEyeSpdEAvg_40_2.XAve;
+YBootsPoolAll = GroupData.CurEyeSpdEAvg_40_2.YBootsPoolAll;
+YShuffPoolAll = GroupData.CurEyeSpdEAvg_40_2.YShuffPoolAll;
+YBootsAllAve = GroupData.CurEyeSpdEAvg_40_2.YBootsAllAve;
+YBootsAllStd = GroupData.CurEyeSpdEAvg_40_2.YBootsAllStd;
+YShuffAllAve = GroupData.CurEyeSpdEAvg_40_2.YShuffAllAve;
+YShuffAllStd = GroupData.CurEyeSpdEAvg_40_2.YShuffAllStd;
+
+iFigAcc = iFigAcc +1;
+figure(iFigAcc)
+set(gcf,'Position',[1,154,1444,712]);
+iSubFig = 0;
+
+YBootsAllAveSta = YBootsAllAve(1,:);
+YBootsAllStdSta = YBootsAllStd(1,:);
+YShuffAllAveSta = YShuffAllAve(1,:);
+YShuffAllStdSta = YShuffAllStd(1,:);
+
+for iCond = CondIComp(1,2:end)
+    iSubFig = iSubFig+1;
+
+    %%%%% plot the average dir error %%%%%
+    subplot(2,3,iSubFig)
+    hold on
+    % use boundedline to plot which can also skip the nan point
+    % plot stationary condition
+    [hl1,hp] = boundedline(XAve,YBootsAllAveSta,YBootsAllStdSta);
+    set(hl1,'color',colorRGB2(1,:),'LineStyle','-','LineWidth',2);
+    set(hp,'FaceColor',colorRGB2(1,:),'FaceAlpha',0.3,'EdgeColor','none')
+
+    [hl2,hp] = boundedline(XAve,YBootsAllAve(iCond,:),YBootsAllStd(iCond,:));
+    set(hl2,'color',colorRGB2(iCond,:),'LineStyle','-','LineWidth',2);
+    set(hp,'FaceColor',colorRGB2(iCond,:),'FaceAlpha',0.2,'EdgeColor','none')
+
+    xticks(deg2rad([0,90,180,270,360]))
+    xticklabels([90,180,270,0,90])
+    xlim(deg2rad([-5,365]))
+
+    ylim([-0.3,0.3])
+
+    xline(deg2rad([0,90,180,270,360]),'k:','LineWidth', 1.5)
+    yline(0,'k:','LineWidth', 1.5)
+    hold off
+
+    legend([hl1,hl2],{SpdName{1},SpdName{iCond}},'Box','Off','AutoUpdate','off','FontSize',15)
+
+    title(SpdName{iCond},'FontWeight','normal');
+    if iCond == 2 || iCond == 5
+        xlabel('Eye Direction at Sacc End, °')
+        ylabel('Sacc Cur')
+    end
+    set(gca,'Fontsize',16)
+
+    %%%%% xcorr normalized one %%%%%
+    % have to remove the nan ones
+    subplot(2,3,iSubFig+3);
+    hold on
+    XzBoots = F_BootSCircXCorrPPL(XAve,YBootsPoolAll{iCond}, YBootsPoolAll{1},...
+        YBootsPoolAll{iCond}, YShuffPoolAll{1}, ReTime);
+    % XzBoots = GroupData.CurEyeSpdEAvg_40_2.XrBootsM2S{iCond};
+
+    [hl1,hp] = boundedline(XzBoots.lagsX,XzBoots.zBootsAvg,[XzBoots.zBootsLCI95Diff;XzBoots.zBootsUCI95Diff]');
+    set(hl1,'color','k','LineStyle','-','LineWidth',1.5);
+    set(hp,'FaceColor',colorRGB(iCond,:),'FaceAlpha',0.6,'EdgeColor','none')
+
+    [hl2,hp] = boundedline(XzBoots.lagsX,XzBoots.zShuffAvg,[XzBoots.zShuffLCI95Diff;XzBoots.zShuffUCI95Diff]');
+    set(hl2,'color','k','LineStyle','--','LineWidth',1.5);
+    set(hp,'FaceColor',[0.3 0.3 0.3],'FaceAlpha',0.2,'EdgeColor','none')
+
+    % lagsX = cumsum(XAve(2:end) - XAve(1:end-1));
+    % lagsX = [-fliplr(lagsX),0,lagsX];
+    %
+    % % [r,~] = xcorr(YBootsDeMean,YBootsstaDeMean,'normalized');
+    % [r, p, ~] = circxcorr(YBootsAllAve(iCond,:), YBootsAllAveSta, length(XAve)-1, 'loop');
+    lagsX = XzBoots.lagsX;
+    % r = GroupData.CurEyeSpdEAvg_40_2.r_AvgM2S{iCond};
+
+    % scatter(lagsX,r,50,colorRGB2(iCond,:),'MarkerFaceColor','none','LineWidth',0.3)
+
+    uistack(hl1, 'top')
+
+    % % mark the significancy
+    % pmask = XrBoots.rDiffLCI95 >=0 | XrBoots.rDiffUCI95 <=0; % sig ==1, non sig ==0
+    % pmask = ~pmask;
+    pmask = XzBoots.zDiffLCI95 >=0 | XzBoots.zDiffUCI95 <=0; % sig ==1, non sig ==0
+    pmask = ~pmask;
+    % pmask = GroupData.CurEyeSpdEAvg_40_2.pmaskM2S{iCond};
+    F_CartPlotSigBar(lagsX, pmask, alpha, 1.8);
+
+    % check the closet peak r and see if its sig
+    zAvg = XzBoots.zBootsAvg;
+    % find the local peak
+    [zmaxs, Locs] = findpeaks(zAvg,'MinPeakDistance', 10);
+    % only cares about the positive relationship
+    Locs(zmaxs<0) = []; zmaxs(zmaxs<0) = [];
+    lagsXmaxs = lagsX(Locs);
+    % find the coset peak close to zero
+    [~,Idx_Close0] = min(abs(lagsXmaxs));
+    zmax = zmaxs(Idx_Close0);
+    zlagsXmax = lagsXmaxs(Idx_Close0);
+    zLocMax = Locs(Idx_Close0);
+    % find if at this closet peak the p is significant
+    zpmax = pmask(zLocMax);
+    % plot the prak r line
+    if zpmax < 1
+        xline(zlagsXmax,'k-','LineWidth',1)
+    else
+        xline(zlagsXmax,'k--','LineWidth',1)
+    end
+    text(deg2rad(200),-1.6,{['z=',num2str(zmax,'%.2f')],['lags=',num2str(rad2deg(zlagsXmax),'%.2f')]},'FontSize',14);
+
+    xticks(deg2rad(-360:90:360))
+    xticklabels(-360:90:360)
+    ylim([-2,2])
+    xline(deg2rad(-360:90:360),'LineWidth',1,'LineStyle',':');
+    if iCond == 2
+        xlabel('Phase Shift')
+        ylabel('z, cxcorr')
+    end
+    set(gca,'Fontsize',16)
+    hold off
+
+    % % GroupData.CurEyeSpdEAvg_40_2.XrBootsM2S{iCond} = XrBoots;
+    % % GroupData.CurEyeSpdEAvg_40_2.pmaskM2S{iCond} = pmask;
+    % % GroupData.CurEyeSpdEAvg_40_2.lagsXM2S{iCond} = lagsX;
+    % % GroupData.CurEyeSpdEAvg_40_2.r_AvgM2S{iCond} = r;
+    % GroupData.CurEyeSpdEAvg_40_2.XzBoots_M2S{iCond} = XzBoots;
+    % % GroupData.CurEyeSpdEAvg_40_2.zpmask_M2S_90{iCond} = pmask;
+    % GroupData.CurEyeSpdEAvg_40_2.zpmask_M2S{iCond} = pmask;
+    % GroupData.CurEyeSpdEAvg_40_2.zmaxs_M2S{iCond} = zmaxs;
+    % GroupData.CurEyeSpdEAvg_40_2.zLocs_M2S{iCond} = Locs;
+    % GroupData.CurEyeSpdEAvg_40_2.zlagsXmaxs_M2S{iCond} = lagsXmaxs;
+    % GroupData.CurEyeSpdEAvg_40_2.zmax_M2S(iCond) = zmax;
+    % GroupData.CurEyeSpdEAvg_40_2.zlagsXmax_M2S(iCond) = zlagsXmax;
+    % GroupData.CurEyeSpdEAvg_40_2.zLocMax_M2S(iCond) = zLocMax;
+    % GroupData.CurEyeSpdEAvg_40_2.zpmax_M2S(iCond) = zpmax;
+
+end
+savefig(gcf,[ResultDir,'Cur_Eye_Spd_Circxcorr_All_r2z_Stat_1','.fig']);
+savebigPNG(gcf, [ResultDir,'Cur_Eye_Spd_Circxcorr_All_r2z_Stat_1','.png']);
+
+%% 6. the ppl level of R value observation and chance on direction error, moving to moving
+ReTime = 1000;
+CompGrp = [3,2;4,2;4,3]; %30 with 15, 45 with 15, 45 with 30
+
+XAve = GroupData.CurEyeSpdEAvg_40_2.XAve;
+YBootsPoolAll = GroupData.CurEyeSpdEAvg_40_2.YBootsPoolAll;
+YShuffPoolAll = GroupData.CurEyeSpdEAvg_40_2.YShuffPoolAll;
+YBootsAllAve = GroupData.CurEyeSpdEAvg_40_2.YBootsAllAve;
+YBootsAllStd = GroupData.CurEyeSpdEAvg_40_2.YBootsAllStd;
+YShuffAllAve = GroupData.CurEyeSpdEAvg_40_2.YShuffAllAve;
+YShuffAllStd = GroupData.CurEyeSpdEAvg_40_2.YShuffAllStd;
+
+iFigAcc = iFigAcc +1;
+figure(iFigAcc)
+set(gcf,'Position',[1,154,1444,712]);
+
+for iComp = 1:3 % length of compgrp
+    iCond1 = CompGrp(iComp,1); iCond2 = CompGrp(iComp,2);
+
+    % take moving grp 1
+    YBootsPoolAll1 = YBootsPoolAll{iCond1};
+    YShuffPoolAll1 = YShuffPoolAll{iCond1};
+    YBootsAllAve1 = YBootsAllAve(iCond1,:);
+    YBootsAllStd1 = YBootsAllStd(iCond1,:);
+    YShuffAllAve1 = YShuffAllAve(iCond1,:);
+    YShuffAllStd1 = YShuffAllStd(iCond1,:);
+
+    % take moving grp 2
+    YBootsPoolAll2 = YBootsPoolAll{iCond2};
+    YShuffPoolAll2 = YShuffPoolAll{iCond2};
+    YBootsAllAve2 = YBootsAllAve(iCond2,:);
+    YBootsAllStd2 = YBootsAllStd(iCond2,:);
+    YShuffAllAve2 = YShuffAllAve(iCond2,:);
+    YShuffAllStd2 = YShuffAllStd(iCond2,:);
+
+    %%%%% plot the average dir error %%%%%
+    subplot(2,3,iComp)
+    hold on
+    % use boundedline to plot which can also skip the nan point
+    % plot stationary condition
+    [hl1,hp] = boundedline(XAve,YBootsAllAve1,YBootsAllStd1);
+    set(hl1,'Color',colorRGB2(iCond1,:),'LineStyle','-','LineWidth',2);
+    set(hp,'FaceColor',colorRGB1(iCond1,:),'FaceAlpha',0.5,'EdgeColor','none')
+
+    [hl2,hp] = boundedline(XAve,YBootsAllAve2,YBootsAllStd2);
+    set(hl2,'color',colorRGB2(iCond2,:),'LineStyle','-','LineWidth',2);
+    set(hp,'FaceColor',colorRGB1(iCond2,:),'FaceAlpha',0.5,'EdgeColor','none')
+    uistack(hl1, 'top')
+
+    xticks(deg2rad([0,90,180,270,360]))
+    xticklabels([90,180,270,0,90])
+    xlim(deg2rad([-5,365]))
+
+    ylim([-0.3,0.3])
+
+    xline(deg2rad([0,90,180,270,360]),'k:','LineWidth', 1.5)
+    yline(0,'k:','LineWidth', 1.5)
+    hold off
+
+    legend([hl1,hl2],{SpdName{iCond1},SpdName{iCond2}},'Box','Off','AutoUpdate','off','FontSize',15)
+
+    title(CompGrpTt{iComp},'FontWeight','normal');
+    if iComp == 1
+        xlabel('Eye Direction at Sacc End, °')
+        ylabel('Sacc Cur')
+    end
+    set(gca,'Fontsize',16)
+
+    %%%%% xcorr normalized one %%%%%
+    % have to remove the nan ones
+    subplot(2,3,iComp+3);
+    hold on
+    XzBoots = F_BootSCircXCorrPPL(XAve,YBootsPoolAll1, YBootsPoolAll2, YBootsPoolAll1, YShuffPoolAll2, ReTime);
+
+    % XzBoots = GroupData.CurEyeSpdEAvg_40_2.XrBootsM2M{iComp};
+
+    [hl1,hp] = boundedline(XzBoots.lagsX,XzBoots.zBootsAvg,[XzBoots.zBootsLCI95Diff;XzBoots.zBootsUCI95Diff]');
+    set(hl1,'color','k','LineStyle','-','LineWidth',1);
+    set(hp,'FaceColor',colorRGB(iCond1,:),'FaceAlpha',0.6,'EdgeColor','none')
+
+    [hl2,hp] = boundedline(XzBoots.lagsX,XzBoots.zShuffAvg,[XzBoots.zShuffLCI95Diff;XzBoots.zShuffUCI95Diff]');
+    set(hl2,'color','k','LineStyle','--','LineWidth',1);
+    set(hp,'FaceColor',[0.3 0.3 0.3],'FaceAlpha',0.2,'EdgeColor','none')
+
+    % lagsX = cumsum(XAve(2:end) - XAve(1:end-1));
+    % lagsX = [-fliplr(lagsX),0,lagsX];
+    % % [r,~] = xcorr(YBootsDeMean,YBootsstaDeMean,'normalized');
+    % [r, ~, ~] = circxcorr(YBootsAllAve1, YBootsAllAve2, length(XAve)-1, 'loop');
+    % % scatter(lagsX,r,50,colorRGB2(iCond1,:),'MarkerFaceColor','none','LineWidth',0.3)
+    lagsX = XzBoots.lagsX;
+    % r = GroupData.DirErrTargSpdTAzvg_40_2.r_AvgM2M{iComp};
+
+    uistack(hl1, 'top')
+
+    % % mark the significancy
+    % pmask = XrBoots.rDiffLCI95 >=0 | XrBoots.rDiffUCI95 <=0; % sig ==1, non sig ==0
+    % pmask = ~pmask;
+    pmask = XzBoots.zDiffLCI95 >=0 | XzBoots.zDiffUCI95 <=0; % sig ==1, non sig ==0
+    pmask = ~pmask;
+    % pmask = GroupData.CurEyeSpdEAvg_40_2.pmaskM2M{iComp};
+    F_CartPlotSigBar(lagsX, pmask, 0.05, 1.8);
+
+    % check the closet peak r and see if its sig
+    zAvg = XzBoots.zBootsAvg;
+    % find the local peak
+    [zmaxs, Locs] = findpeaks(zAvg,'MinPeakDistance', 10);
+    % only cares about the positive relationship
+    Locs(zmaxs<0) = []; zmaxs(zmaxs<0) = [];
+    lagsXmaxs = lagsX(Locs);
+    % find the coset peak close to zero
+    [~,Idx_Close0] = min(abs(lagsXmaxs));
+    zmax = zmaxs(Idx_Close0);
+    zlagsXmax = lagsXmaxs(Idx_Close0);
+    zLocMax = Locs(Idx_Close0);
+    % find if at this closet peak the p is significant
+    zpmax = pmask(zLocMax);
+    % plot the prak r line
+    if zpmax < 1
+        xline(zlagsXmax,'k-','LineWidth',1)
+    else
+        xline(zlagsXmax,'k--','LineWidth',1)
+    end
+    text(deg2rad(200),-1.6,{['z=',num2str(zmax,'%.2f')],['lags=',num2str(rad2deg(zlagsXmax),'%.2f')]},'FontSize',14);
+
+    xticks(deg2rad(-360:90:360))
+    xticklabels(-360:90:360)
+    ylim([-2,2])
+    xline(deg2rad(-360:90:360),'LineWidth',1,'LineStyle',':');
+    if iComp == 1
+        xlabel('Rotation')
+        ylabel('z, cxcorr')
+    end
+    set(gca,'Fontsize',16)
+    hold off
+
+    % GroupData.CurEyeSpdEAvg_40_2.CompGrp{iComp} = CompGrp;
+    % GroupData.CurEyeSpdEAvg_40_2.XrBootsM2M{iComp} = XrBoots;
+    % GroupData.CurEyeSpdEAvg_40_2.pmaskM2M{iComp} = pmask;
+    % GroupData.CurEyeSpdEAvg_40_2.lagsXM2M{iComp} = lagsX;
+    % GroupData.CurEyeSpdEAvg_40_2.r_AvgM2M{iComp} = r;
+    GroupData.CurEyeSpdEAvg_40_2.XzBoots_M2M{iComp} = XzBoots;
+    % GroupData.CurEyeSpdEAvg_40_2.zpmask_M2M_90{iComp} = pmask;
+    GroupData.CurEyeSpdEAvg_40_2.zpmask_M2M{iComp} = pmask;
+    GroupData.CurEyeSpdEAvg_40_2.zmaxs_M2M{iComp} = zmaxs;
+    GroupData.CurEyeSpdEAvg_40_2.zLocs_M2M{iComp} = Locs;
+    GroupData.CurEyeSpdEAvg_40_2.zlagsXmaxs_M2M{iComp} = lagsXmaxs;
+    GroupData.CurEyeSpdEAvg_40_2.zmax_M2M(iComp) = zmax;
+    GroupData.CurEyeSpdEAvg_40_2.zlagsXmax_M2M(iComp) = zlagsXmax;
+    GroupData.CurEyeSpdEAvg_40_2.zLocMax_M2M(iComp) = zLocMax;
+    GroupData.CurEyeSpdEAvg_40_2.zpmax_M2M(iComp) = zpmax;
+
+end
+savefig(gcf,[ResultDir,'Cur_Eye_Spd_Circxcorr_All_r2z_Stat_M2M_1','.fig']);
+savebigPNG(gcf, [ResultDir,'Cur_Eye_Spd_Circxcorr_All_r2z_Stat_M2M_1','.png']);
+
+%% 7. summary the significant locations (pmask location) for dir error
+iFigAcc = iFigAcc +1;
+figure(iFigAcc)
+set(gcf,'Position',[49,62,992,810]);
+
+CurEyeSpdEAvg_40_2 = GroupData.CurEyeSpdEAvg_40_2;
+Circ_Corr_CompGrp = GroupData.DirErrTargSpdTAvg_40_2.Circ_Corr_CompGrp;
+% define color
+colorData = colorRGB(Circ_Corr_CompGrp(:,1),:); % normal
+colorData1 = colorRGB1(Circ_Corr_CompGrp(:,1),:); % light
+colorData2 = colorRGB2(Circ_Corr_CompGrp(:,1),:); % Dark
+CompGrpTitle = {'15 to Sta','30 to Sta','45 to Sta','30 to 15','45 to 15','45 to 30'};
+
+% Define subplots order
+suborder = [1 2 3 5 6 7 4 8];
+
+lagsX = rad2deg(CurEyeSpdEAvg_40_2.XzBoots_M2M{1}.lagsX);
+zpmask_M2SAvg = CurEyeSpdEAvg_40_2.zpmask_M2S(2:end);
+zpmask_M2MAvg = CurEyeSpdEAvg_40_2.zpmask_M2M(1:end);
+zpmaskAvg = [zpmask_M2SAvg, zpmask_M2MAvg];
+zpmaskAvg_zPst = cell(size(zpmaskAvg));
+
+z_M2SAvg = cell(1,3); z_M2MAvg = cell(1,3);
+for iCond = 2:4
+    % take the stationary condition z value first
+    z_M2SAvg{iCond-1} = CurEyeSpdEAvg_40_2.XzBoots_M2S{iCond}.zBootsAvg;
+    % then take the moving conditions
+    z_M2MAvg{iCond-1} = CurEyeSpdEAvg_40_2.XzBoots_M2M{iCond-1}.zBootsAvg;
+end
+z_Avg = [z_M2SAvg,z_M2MAvg];
+
+% save all single subject data...
+zpmask_All = cell(1,length(Circ_Corr_CompGrp));
+zAll_All = cell(1,length(Circ_Corr_CompGrp));
+zShuffAll_All = cell(1,length(Circ_Corr_CompGrp));
+zpmask_zPst_All = cell(1,length(Circ_Corr_CompGrp));
+
+for iSubj = 1:SubjSize
+    CurEyeSpdE_40_2 = DataAll1(iSubj).sbd.CurEyeSpdE_40_2;
+    zpmask_M2S = CurEyeSpdE_40_2.zpmask_M2S(2:end);
+    zpmask_M2M = CurEyeSpdE_40_2.zpmask_M2M(1:end-1);
+    zpmask = [zpmask_M2S;zpmask_M2M];
+
+    z_M2S = cell(1,3); z_M2M = cell(1,3);
+    % also need to save the shuffle results
+    zShuff_M2S = cell(1,3); zShuff_M2M = cell(1,3);
+    for iCond = 1:3
+        % take the stationary condition z value first
+        z_M2S{iCond} = CurEyeSpdE_40_2.XzBoots_M2S{iCond+1}.zBootsAvg;
+        zShuff_M2S{iCond} = CurEyeSpdE_40_2.XzBoots_M2S{iCond+1}.zShuffAvg;
+        % then take the moving conditions
+        z_M2M{iCond} = CurEyeSpdE_40_2.XzBoots_M2M{iCond}.zBootsAvg;
+        zShuff_M2M{iCond} = CurEyeSpdE_40_2.XzBoots_M2M{iCond}.zShuffAvg;
+    end
+    zAll = [z_M2S,z_M2M];
+    zShuffAll = [zShuff_M2S, zShuff_M2M];
+
+    % plot the results now, only cares about the z value above zero
+    
+    for iComp = 1:6
+        zpmask_zPst = cell(size(zpmask));
+        zpmask1 = zpmask{iComp};
+        % where z value < 0, don't consider this significance
+        zpmask1(zAll{iComp}<0) = 1;
+        % save the value
+        zpmask_zPst{iComp} = zpmask1;
+
+        zpmask_All{iComp}(iSubj,:) = zpmask{iComp};
+        zAll_All{iComp}(iSubj,:) = zAll{iComp};
+        zShuffAll_All{iComp}(iSubj,:) = zShuffAll{iComp};
+        zpmask_zPst_All{iComp}(iSubj,:) = zpmask_zPst{iComp};
+
+        % plot the significancy
+        subplot(2,4,suborder(iComp))
+        hold on
+        F_CartPlotSigBar(lagsX, zpmask1, alpha, iSubj);
+        hold off
+    end
+    % 
+    % % save the variable
+    % CurEyeSpdE_40_2.zpmask = zpmask;
+    % CurEyeSpdE_40_2.zAll = zAll;
+    % CurEyeSpdE_40_2.zpmask_zPst = zpmask_zPst;
+    % DataAll1(iSubj).sbd.CurEyeSpdE_40_2 = CurEyeSpdE_40_2;
+end
+
+% add the summary results on subplot 4 and 8
+% pre define some variables
+pLocX = cell(size(zpmaskAvg));
+pLocX_avg = zeros(size(zpmaskAvg));
+
+for iComp = 1:6
+    subplot(2,4,suborder(iComp))
+    hold on
+    xline(0,'--','color',[0.6 0.6 0.6])
+    % also plot the avg result at the very top
+    zpmaskAvg1 = zpmaskAvg{iComp};
+    zpmaskAvg1(z_Avg{iComp}<0) = 1;
+    zpmaskAvg_zPst{iComp} = zpmaskAvg1;
+    F_CartPlotSigBar(lagsX, zpmaskAvg1, alpha, iSubj+2);
+
+    xticks(-360:90:360)
+    xticklabels(-360:90:360)
+    xlim([-360,360])
+    ylim([0.5,15.5])
+    yticks([1:1:13,15])
+    yticklabels({'1','2','3','4','5','6','7','8','9','10','11','12','13','Avg'})
+    hold off
+
+    if iComp ==1
+        xlabel('Rotations, deg')
+        ylabel('Subjects ID')
+    end
+
+    title(CompGrpTitle{iComp},'FontWeight','normal')
+    set(gca,'Fontsize',13)
+    % plot the stationary first
+    % find the zpmaskAvg within [-90,90]deg range
+    zpmaskAvg_2zero = zpmaskAvg_zPst{iComp}(lagsX <=90 & lagsX >=-90);
+    lagsX_2zero = lagsX(lagsX <=90 & lagsX >=-90);
+    pLocIdx = zpmaskAvg_2zero <= alpha;
+    pLocX{iComp} = lagsX_2zero(pLocIdx);
+    pLocX_avg(iComp) = mean(pLocX{iComp});
+
+    if iComp <=3
+        iSub = 4;
+    else
+        iSub = 8;
+    end
+    subplot(2,4,iSub)
+    hold on
+    plot(iComp*ones(size(pLocX{iComp})), pLocX{iComp}, '-', 'LineWidth', 5, 'Color', [0.8 0.8 0.8]);
+    scatter(iComp,pLocX_avg(iComp),200,colorData2(iComp,:),'Marker','*','LineWidth',1.5);
+    hold off
+end
+
+% save the variables
+CurEyeSpdEAvg_40_2.zpmask_All = zpmask_All;
+CurEyeSpdEAvg_40_2.zAll_All = zAll_All;
+CurEyeSpdEAvg_40_2.zShuffAll_All = zShuffAll_All;
+CurEyeSpdEAvg_40_2.zpmask_zPst_All = zpmask_zPst_All;
+CurEyeSpdEAvg_40_2.zpmaskAvg = zpmaskAvg;
+CurEyeSpdEAvg_40_2.z_Avg = z_Avg;
+CurEyeSpdEAvg_40_2.zpmask_zPst = zpmaskAvg_zPst;
+CurEyeSpdEAvg_40_2.pLocX = pLocX;
+CurEyeSpdEAvg_40_2.pLocX_avg = pLocX_avg;
+GroupData.CurEyeSpdEAvg_40_2 = CurEyeSpdEAvg_40_2;
+
+subplot(2,4,4)
+ylim([-30,60])
+yticks(-30:30:60)
+xlim([0.5,3.5])
+xticks([1 2 3])
+xticklabels(CompGrpTitle(1:3))
+% xlabel('Comparison')
+ylabel('Rotations, deg')
+set(gca,'Fontsize',13)
+
+subplot(2,4,8)
+ylim([-30,60])
+yticks(-30:30:60)
+xlim([3.5,6.5])
+xticks([4 5 6])
+xticklabels(CompGrpTitle(4:6))
+% xlabels('Comparison')
+ylabel('Rotations, deg')
+set(gca,'Fontsize',13)
+
+savefig(gcf,[ResultDir,'Cur_Eye_Spd_Circxcorr_r2z_Stat_All_PhaseComp_SigLoc_Summary_1','.fig']);
+savebigPNG(gcf, [ResultDir,'Cur_Eye_Spd_Circxcorr_r2z_Stat_All_PhaseComp_SigLoc_Summary_1','.png']);
